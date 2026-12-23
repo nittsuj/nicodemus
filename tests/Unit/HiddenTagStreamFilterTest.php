@@ -71,4 +71,18 @@ class HiddenTagStreamFilterTest extends TestCase
 
         $this->assertSame('AB', $filter->push('A<think>1</think>B<think>2</think>'));
     }
+
+    public function test_hands_over_the_reasoning_it_removed_without_the_tags(): void
+    {
+        $filter = new HiddenTagStreamFilter;
+        $hidden = '';
+
+        foreach (['A<thi', 'nk>check ', 'orders</thi', 'nk>B'] as $chunk) {
+            $filter->push($chunk);
+            $hidden .= $filter->takeHidden();
+        }
+
+        $this->assertSame('check orders', $hidden);
+        $this->assertSame('', $filter->takeHidden());
+    }
 }

@@ -69,33 +69,78 @@
         </div>
     @endif
 
-    <div class="od-stack" style="gap:10px;overflow-y:auto;flex:1 1 auto;padding:18px" aria-live="polite">
+    {{-- Opens at the newest message and follows a streaming reply, unless the reader scrolled up. --}}
+    <div class="chat-log" aria-live="polite"
+         x-data="{ follow: true }"
+         x-init="$el.scrollTop = $el.scrollHeight;
+                 const watcher = new MutationObserver(() => { if (follow) $el.scrollTop = $el.scrollHeight });
+                 watcher.observe($el, { childList: true, subtree: true, characterData: true })"
+         x-on:scroll="follow = $el.scrollHeight - $el.scrollTop - $el.clientHeight < 80">
         @forelse ($messages as $message)
-            <div class="od-row" style="justify-content:{{ $message['role'] === 'user' ? 'flex-end' : 'flex-start' }}">
-                <div class="od-stack"
-                     style="gap:4px;max-width:min(78%,680px);border-radius:12px;padding:10px 13px;background:{{ $message['role'] === 'user' ? 'var(--adbm-accent-soft)' : 'var(--adbm-panel-2)' }};color:var(--adbm-text)">
-                    @if ($message['role'] === 'tool')
-                        <span class="label" style="color:var(--adbm-accent)">Hasil tool</span>
-                    @endif
-                    @if ($message['role'] === 'assistant')
-                        {{-- Model output is Markdown. Raw HTML in it is escaped and unsafe
-                             links are dropped, so a reply cannot inject markup or scripts. --}}
-                        <div class="md">{!! \App\Livewire\Chat\ChatWindow::renderMarkdown($message['content']) !!}</div>
-                        @if (! empty($message['tools']))
-                            <span class="od-row mono muted small" style="gap:6px" title="Alat yang dipakai agen untuk jawaban ini">
-                                <svg class="od-icon" style="width:13px;height:13px"><use href="#i-tool" /></svg>
-                                Alat: {{ implode(', ', $message['tools']) }}
-                            </span>
+            @if ($message['role'] === 'tool')
+                <div class="msg-note">
+                    @if ($outcome = $message['decision'] ?? null)
+                        @php($decision = \App\Enums\ActionDecision::from($outcome['decision']))
+                        <div class="od-row" style="gap:8px;flex-wrap:wrap">
+                            <span class="badge {{ $decision->tone() }}">{{ $decision->label() }}</span>
+                            <span class="muted small">Keputusan atas usulan agen</span>
+                        </div>
+                        <code class="literal">{{ $outcome['command'] }}</code>
+                        @if ($outcome['error'])
+                            <span class="small tone-breach">{{ \Illuminate\Support\Str::limit($outcome['error'], 200) }}</span>
                         @endif
                     @else
-                        <span style="font-size:14px;line-height:1.55;white-space:pre-wrap">{{ $message['content'] }}</span>
+                        <details>
+                            <summary>
+                                <svg class="od-icon"><use href="#i-tool" /></svg>
+                                Hasil alat <span class="literal">{{ $message['tool'] ?? '' }}</span>
+                                <svg class="od-icon chev" aria-hidden="true"><use href="#i-chev" /></svg>
+                            </summary>
+                            <pre class="code">{{ json_validate($message['content']) ? json_encode(json_decode($message['content']), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : $message['content'] }}</pre>
+                        </details>
                     @endif
                 </div>
-            </div>
+            @elseif ($message['role'] === 'assistant')
+                <div class="msg">
+                    {{-- Model output is Markdown. Raw HTML in it is escaped and unsafe
+                         links are dropped, so a reply cannot inject markup or scripts. --}}
+                    <div class="md">{!! \App\Livewire\Chat\ChatWindow::renderMarkdown($message['content']) !!}</div>
+                    @if (! empty($message['tools']))
+                        <span class="msg-tools" title="Alat yang dipakai agen untuk jawaban ini">
+                            <svg class="od-icon"><use href="#i-tool" /></svg>
+                            <span>Alat: {{ implode(', ', $message['tools']) }}</span>
+                        </span>
+                        @if (in_array('propose_mutation', $message['tools'], true))
+                            <a class="btn sm" style="align-self:flex-start" href="{{ route('approvals') }}">
+                                <svg class="od-icon"><use href="#i-shield" /></svg>
+                                Tinjau di Persetujuan
+                            </a>
+                        @endif
+                    @endif
+                    @isset($message['ms'])
+                        <span class="msg-tools">Dijawab dalam {{ \App\Services\Ai\ReplyActivity::duration($message['ms']) }}</span>
+                    @endisset
+                </div>
+            @else
+                <div class="msg user">{{ $message['content'] }}</div>
+            @endif
         @empty
-            <div class="od-stack" style="gap:8px;align-items:center;justify-content:center;height:100%;text-align:center">
+            <div class="chat-start" wire:loading.remove wire:target="send">
                 <x-empty icon="chat" title="Tanya apa saja tentang databasemu">
-                    Misalnya “query apa yang paling lambat?” atau “kenapa koneksi menumpuk?”
+                    Agen memeriksa database lebih dulu, lalu menjawab dari hasilnya.
+                    @if ($this->project)
+                        <x-slot:action>
+                            {{-- Fills the composer only; the user still reads it and presses Kirim. --}}
+                            <ul class="chat-examples">
+                                @foreach (\App\Livewire\Chat\ChatWindow::EXAMPLES as $example)
+                                    <li>
+                                        <button type="button" class="pick"
+                                                x-on:click="$wire.input = @js($example); document.getElementById('chat-input').focus()">{{ $example }}</button>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </x-slot:action>
+                    @endif
                 </x-empty>
             </div>
         @endforelse
@@ -103,23 +148,34 @@
         {{-- Shown from the moment Kirim is pressed: wire:stream needs this element
              in the DOM before the request starts, or the streamed tokens have
              nowhere to land and the reply only appears when the request ends. --}}
-        <div wire:loading.flex wire:target="send" class="od-stack" style="gap:8px">
+        <div wire:loading.flex wire:target="send" class="od-stack" style="gap:12px">
             {{-- The user's own message, echoed while the server works on the reply. --}}
-            <div class="od-row" style="justify-content:flex-end" x-show="pending !== ''">
-                <div style="max-width:min(78%,680px);border-radius:12px;padding:10px 13px;background:var(--adbm-accent-soft);color:var(--adbm-text)">
-                    <span x-text="pending" style="font-size:14px;line-height:1.55;white-space:pre-wrap"></span>
-                </div>
-            </div>
+            <div class="msg user" x-show="pending !== ''" x-text="pending"></div>
 
-            <div class="od-row" style="justify-content:flex-start">
-                <div class="od-stack"
-                     style="gap:4px;max-width:min(78%,680px);border-radius:12px;padding:10px 13px;background:var(--adbm-panel-2);color:var(--adbm-text)">
-                    <div class="md" wire:stream="assistantContent">{!! \App\Livewire\Chat\ChatWindow::renderMarkdown($assistantContent) !!}</div>
-                </div>
-            </div>
+            {{-- Live steps: thinking, tools, writing. See App\Services\Ai\ReplyActivity. --}}
+            <div wire:stream="activity"
+                 x-on:submit.window="starts = {}"
+                 x-data="{
+                    starts: {}, timer: null, watcher: null,
+                    init() {
+                        this.timer = setInterval(() => this.tick(), 250);
+                        // Every streamed update replaces the list; fill the time in before it is painted.
+                        this.watcher = new MutationObserver(() => this.tick());
+                        this.watcher.observe(this.$el, { childList: true });
+                    },
+                    destroy() { clearInterval(this.timer); this.watcher.disconnect() },
+                    tick() {
+                        if (this.$root.offsetParent === null) return;
+                        this.$root.querySelectorAll('[data-step]').forEach((el) => {
+                            const start = this.starts[el.dataset.step] ??= Date.now() - Number(el.dataset.ms);
+                            const s = Math.floor((Date.now() - start) / 1000);
+                            el.textContent = s < 1 ? '' : s < 60 ? s + ' dtk' : Math.floor(s / 60) + ' mnt ' + (s % 60) + ' dtk';
+                        });
+                    },
+                 }">{!! (new \App\Services\Ai\ReplyActivity)->render() !!}</div>
 
-            <div class="od-row" style="justify-content:flex-start">
-                <span class="badge info" role="status">Memeriksa database…</span>
+            <div class="msg">
+                <div class="md" wire:stream="assistantContent">{!! \App\Livewire\Chat\ChatWindow::renderMarkdown($assistantContent) !!}</div>
             </div>
         </div>
 
@@ -132,7 +188,7 @@
     </div>
 
     <form wire:submit="send" x-on:submit="pending = ($wire.input || '').trim(); $nextTick(() => { $el.querySelector('input').value = '' })" class="od-row" style="gap:10px;border-top:1px solid var(--adbm-border);padding:12px 14px">
-        <input type="text" wire:model="input"
+        <input type="text" id="chat-input" wire:model="input"
                class="input"
                placeholder="Tanya tentang database…"
                aria-label="Pesan"
@@ -147,6 +203,20 @@
         </button>
     </form>
 
+    @if ($this->providerWithoutKey !== null)
+        <p class="chat-notice small" role="status">
+            <svg class="od-icon"><use href="#i-alert" /></svg>
+            <span>
+                Agen belum bisa menjawab: API key {{ $this->providerWithoutKey }} belum diisi.
+                @can('manage-ai-settings')
+                    <a href="{{ route('settings.ai') }}">Isi API key</a>
+                @else
+                    Minta admin mengisinya di Pengaturan AI.
+                @endcan
+            </span>
+        </p>
+    @endif
+
     @if (count($this->aiOptions) > 0)
         <div class="od-row" style="gap:8px;padding:0 14px 12px;margin-top:-4px">
             <label class="label" for="chat-ai-model" style="flex:none">Model AI</label>
@@ -157,7 +227,9 @@
                     <option value="{{ $option['id'] }}">{{ $option['label'] }}</option>
                 @endforeach
             </select>
-            <a href="{{ route('settings.ai') }}" class="muted small" style="flex:none">Kelola provider</a>
+            @can('manage-ai-settings')
+                <a href="{{ route('settings.ai') }}" class="muted small" style="flex:none">Kelola provider</a>
+            @endcan
         </div>
     @endif
 </div>
@@ -185,7 +257,7 @@
                             :class="tab === {{ $index }} ? 'primary' : 'ghost'"
                             :aria-selected="tab === {{ $index }}"
                             x-on:click="tab = {{ $index }}; copied = false">
-                        <span class="mono">{{ $block['language'] }}</span> {{ $index + 1 }}
+                        <span class="literal">{{ $block['language'] }}</span> {{ $index + 1 }}
                     </button>
                 @endforeach
             </div>

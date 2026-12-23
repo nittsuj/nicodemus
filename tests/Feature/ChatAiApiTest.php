@@ -119,22 +119,22 @@ class ChatAiApiTest extends TestCase
     public function test_the_active_provider_and_themed_system_prompt_are_sent(): void
     {
         AiSetting::create(['provider' => 'openai_compatible', 'model' => 'qwen3:14b', 'base_url' => 'https://senopati.its.ac.id/llm-gateway/v1', 'api_key' => 'its-key', 'is_active' => false]);
-        AiSetting::create(['provider' => 'dahl', 'model' => 'deepseek-ai/DeepSeek-V4-Flash-0731', 'base_url' => 'https://inference.dahl.global/v1', 'api_key' => 'dahl-key', 'is_active' => true]);
+        AiSetting::create(['provider' => 'groq', 'model' => 'openai/gpt-oss-120b', 'base_url' => 'https://api.groq.com/openai/v1', 'api_key' => 'groq-key', 'is_active' => true]);
         Sanctum::actingAs(User::factory()->create(), ['chat:ai']);
         $fake = Prism::fake([TextResponseFake::make()->withText('OK')]);
 
         $this->postJson('/api/chat-ai', ['prompt' => 'Apa itu indeks?'])
             ->assertCreated()
-            ->assertJsonPath('data.model_used', 'deepseek-ai/DeepSeek-V4-Flash-0731');
+            ->assertJsonPath('data.model_used', 'openai/gpt-oss-120b');
 
-        $fake->assertProviderConfig(['api_key' => 'dahl-key', 'url' => 'https://inference.dahl.global/v1']);
+        $fake->assertProviderConfig(['api_key' => 'groq-key', 'url' => 'https://api.groq.com/openai/v1']);
         $fake->assertRequest(function (array $requests): void {
-            $this->assertSame('deepseek-ai/DeepSeek-V4-Flash-0731', $requests[0]->model());
+            $this->assertSame('openai/gpt-oss-120b', $requests[0]->model());
             $this->assertSame('Apa itu indeks?', $requests[0]->prompt());
             $this->assertSame(config('llm-hub.system_prompt'), $requests[0]->systemPrompts()[0]->content);
             $this->assertEmpty($requests[0]->tools());
         });
-        $this->assertSame('dahl', AiChatLog::sole()->provider);
+        $this->assertSame('groq', AiChatLog::sole()->provider);
         $this->assertStringContainsString('Nicodemus', config('llm-hub.system_prompt'));
     }
 

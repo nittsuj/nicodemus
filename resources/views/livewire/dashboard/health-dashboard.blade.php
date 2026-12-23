@@ -1,17 +1,3 @@
-<x-slot:subtitle>
-    Kesehatan database dalam {{ App\Livewire\Dashboard\HealthDashboard::RANGES[$this->minutes] }} terakhir
-</x-slot:subtitle>
-
-<x-slot:actions>
-    <div class="segmented" role="group" aria-label="Rentang waktu">
-        @foreach (App\Livewire\Dashboard\HealthDashboard::RANGES as $minutes => $label)
-            <button type="button"
-                aria-pressed="{{ $this->minutes === $minutes ? 'true' : 'false' }}"
-                wire:click="setRange({{ $minutes }})">{{ $label }}</button>
-        @endforeach
-    </div>
-</x-slot:actions>
-
 {{-- One fixed root: Livewire tags the first element that starts a line, and the
      @if leaves a marker in front of the empty state's card, so the lazy-loaded
      component would tag an inner element and lose track of itself. --}}
@@ -70,6 +56,16 @@
                 @if ($this->source['detail'])
                     <span class="badge">{{ $this->source['detail'] }}</span>
                 @endif
+
+                {{-- In the page body, not the layout's actions slot: this component is lazy, so the
+                     layout is already on screen by the time it renders and its slots are dropped. --}}
+                <div class="segmented" role="group" aria-label="Rentang waktu" style="margin-left:auto">
+                    @foreach (App\Livewire\Dashboard\HealthDashboard::RANGES as $minutes => $label)
+                        <button type="button"
+                            aria-pressed="{{ $this->minutes === $minutes ? 'true' : 'false' }}"
+                            wire:click="setRange({{ $minutes }})">{{ $label }}</button>
+                    @endforeach
+                </div>
             </div>
 
             {{-- Status first: the answer to "is it okay?" before any chart. --}}
@@ -301,28 +297,30 @@
                         <span class="badge info">{{ $this->source['label'] }}</span>
                     </div>
 
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th>Metrik</th>
-                                <th>Normal</th>
-                                <th>Anomali</th>
-                                <th>Deviasi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($this->signals as $signal)
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead>
                                 <tr>
-                                    <td>{{ $signal['label'] }}</td>
-                                    <td class="mono">{{ number_format($signal['baseline'], 1) }}</td>
-                                    <td class="mono">{{ number_format($signal['window'], 1) }}</td>
-                                    <td class="mono" style="color:{{ $signal['deviation'] > 0 ? 'var(--adbm-danger)' : 'var(--adbm-info)' }}">
-                                        {{ $signal['deviation'] > 0 ? '+' : '' }}{{ number_format($signal['deviation'], 2) }}
-                                    </td>
+                                    <th>Metrik</th>
+                                    <th>Normal</th>
+                                    <th>Anomali</th>
+                                    <th>Deviasi</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @foreach ($this->signals as $signal)
+                                    <tr>
+                                        <td>{{ $signal['label'] }}</td>
+                                        <td class="literal">{{ number_format($signal['baseline'], 1) }}</td>
+                                        <td class="literal">{{ number_format($signal['window'], 1) }}</td>
+                                        <td class="literal" style="color:{{ $signal['deviation'] > 0 ? 'var(--adbm-danger)' : 'var(--adbm-info)' }}">
+                                            {{ $signal['deviation'] > 0 ? '+' : '' }}{{ number_format($signal['deviation'], 2) }}
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
                 </section>
             @endif
 
@@ -333,17 +331,19 @@
                     @if ($this->pendingActions->isEmpty())
                         <x-empty icon="shield">Tidak ada usulan yang menunggu persetujuan.</x-empty>
                     @else
-                        <table class="table">
-                            <tbody>
-                                @foreach ($this->pendingActions as $action)
-                                    <tr>
-                                        <td class="mono" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ $action->command }}</td>
-                                        <td><span class="badge">{{ $action->category->value }}</span></td>
-                                        <td class="muted small">{{ $action->proposed_at->diffForHumans() }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                        <div class="table-wrap">
+                            <table class="table">
+                                <tbody>
+                                    @foreach ($this->pendingActions as $action)
+                                        <tr>
+                                            <td class="literal" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ $action->command }}</td>
+                                            <td><span class="badge">{{ $action->category->label() }}</span></td>
+                                            <td class="muted small">{{ $action->proposed_at->diffForHumans() }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
                     @endif
                 </div>
 
@@ -359,21 +359,23 @@
                     @if ($this->thresholds->isEmpty())
                         <x-empty icon="gauge">Belum ada threshold untuk project ini.</x-empty>
                     @else
-                        <table class="table">
-                            <tbody>
-                                @foreach ($this->thresholds as $threshold)
-                                    <tr>
-                                        <td>{{ App\Enums\MetricKey::tryFrom($threshold->key)?->displayName() ?? $threshold->key }}</td>
-                                        <td style="font-variant-numeric:tabular-nums">{{ $threshold->operator->symbol() }} {{ number_format($threshold->value, 1) }}</td>
-                                        <td>
-                                            <span class="badge {{ $threshold->enabled ? 'ok' : '' }}">
-                                                {{ $threshold->enabled ? 'Aktif' : 'Nonaktif' }}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                        <div class="table-wrap">
+                            <table class="table">
+                                <tbody>
+                                    @foreach ($this->thresholds as $threshold)
+                                        <tr>
+                                            <td>{{ App\Enums\MetricKey::tryFrom($threshold->key)?->displayName() ?? $threshold->key }}</td>
+                                            <td style="font-variant-numeric:tabular-nums">{{ $threshold->operator->symbol() }} {{ number_format($threshold->value, 1) }}</td>
+                                            <td>
+                                                <span class="badge {{ $threshold->enabled ? 'ok' : '' }}">
+                                                    {{ $threshold->enabled ? 'Aktif' : 'Nonaktif' }}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
                     @endif
                 </div>
             </section>
@@ -384,24 +386,21 @@
                 @if ($this->recentLogs->isEmpty())
                     <x-empty icon="check">Belum ada aksi yang tercatat.</x-empty>
                 @else
-                    <table class="table">
-                        <tbody>
-                            @foreach ($this->recentLogs as $log)
-                                <tr>
-                                    <td class="mono" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ $log->command }}</td>
-                                    <td>
-                                        <span class="badge {{ match ($log->decision->value) {
-                                            'executed', 'approved' => 'ok',
-                                            'denied' => '',
-                                            'failed' => 'breach',
-                                            default => '',
-                                        } }}">{{ $log->decision->value }}</span>
-                                    </td>
-                                    <td class="muted small">{{ $log->created_at->diffForHumans() }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                    <div class="table-wrap">
+                        <table class="table">
+                            <tbody>
+                                @foreach ($this->recentLogs as $log)
+                                    <tr>
+                                        <td class="literal" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ $log->command }}</td>
+                                        <td>
+                                            <span class="badge {{ $log->decision->tone() }}">{{ $log->decision->label() }}</span>
+                                        </td>
+                                        <td class="muted small">{{ $log->created_at->diffForHumans() }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
                 @endif
             </section>
         </div>

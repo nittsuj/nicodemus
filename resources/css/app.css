@@ -33,7 +33,7 @@
     --adbm-border: #dce3e1;
     --adbm-border-strong: #c3cdca;
     --adbm-text: #13241f;
-    --adbm-muted: #5b6e69;
+    --adbm-muted: #465852;
     --adbm-mint: #3ddbb0;
     --adbm-pine: #0e2b27;
     /* Mint is too light to read as text on white; this is its readable shade. */
@@ -72,7 +72,7 @@
     --adbm-border: #2e343b;
     --adbm-border-strong: #3c434b;
     --adbm-text: #e6e9ec;
-    --adbm-muted: #969fa8;
+    --adbm-muted: #abb4bc;
     --adbm-accent: #3ddbb0;
     --adbm-accent-soft: rgb(61 219 176 / 0.14);
     --adbm-danger: #ff8a8a;
@@ -387,13 +387,25 @@
         color: var(--adbm-muted);
     }
 
-    .small {
-        font-size: 13px;
+    /* The one value a supporting sentence is about: "Peringatkan jika lebih dari 80%". */
+    .muted strong {
+        color: var(--adbm-text);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
     }
 
-    .mono {
-        font-family: var(--font-mono);
-        font-size: 0.95em;
+    .small {
+        font-size: 14px;
+    }
+
+    /* A name, value or one-line command inside normal text. The code font is only
+       for .code and <pre> blocks, where the columns have to line up. */
+    .literal {
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+    }
+    code:not(pre code) {
+        font-family: inherit;
     }
 
     .metric {
@@ -498,6 +510,7 @@
     }
 
     .btn.icon {
+        flex: none;
         min-height: 36px;
         width: 36px;
         padding: 0;
@@ -603,13 +616,13 @@
     .table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 13.5px;
+        font-size: 14px;
     }
 
     .table th {
         border-bottom: 1px solid var(--adbm-border-strong);
         color: var(--adbm-muted);
-        font-size: 12.5px;
+        font-size: 13px;
         font-weight: 500;
         padding: 8px 10px;
         text-align: left;
@@ -639,6 +652,11 @@
         text-decoration: underline;
     }
 
+    /* Around every .table: a wide one scrolls here instead of poking out of its card. */
+    .table-wrap {
+        overflow-x: auto;
+    }
+
     /* One empty state for every page: icon, one sentence, the action that fixes it. */
     .empty {
         display: flex;
@@ -666,7 +684,7 @@
         max-width: 44ch;
         margin: 0;
         color: var(--adbm-muted);
-        font-size: 13.5px;
+        font-size: 14px;
     }
 
     .empty-action {
@@ -811,8 +829,8 @@
 .md strong { font-weight: 600; }
 .md a { color: var(--adbm-accent); text-decoration: underline; }
 .md code {
-    font-family: 'IBM Plex Mono', ui-monospace, monospace;
-    font-size: 12.5px;
+    font-size: 0.95em;
+    font-weight: 500;
     padding: 1px 5px;
     border-radius: 5px;
     background: var(--adbm-panel);
@@ -825,7 +843,7 @@
     border: 1px solid var(--adbm-border);
     overflow-x: auto;
 }
-.md pre code { padding: 0; border: 0; background: none; }
+.md pre code { padding: 0; border: 0; background: none; font-size: 12.5px; font-weight: 400; }
 .md blockquote {
     padding-left: 12px;
     border-left: 3px solid var(--adbm-border-strong);
@@ -880,9 +898,218 @@
         height: auto;
     }
     .chat-hub > .chat-sessions {
-        max-height: 24rem;
+        max-height: 15rem;
         overflow-y: auto;
     }
+    /* No free height to share here: sized by content, or the tools log covers the list. */
+    .chat-hub > .chat-sessions > nav {
+        flex: 0 0 auto;
+    }
+}
+
+/* Conversation: replies on the left, your messages on the right, tool output as a quiet note between them. */
+.chat-log {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 20px;
+}
+.msg {
+    display: flex;
+    flex-direction: column;
+    align-self: flex-start;
+    gap: 8px;
+    max-width: min(85%, 720px);
+    border-radius: 12px;
+    background-color: var(--adbm-panel-2);
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: break-word;
+    padding: 11px 14px;
+}
+/* The streaming bubble appears with its first word. */
+.msg:has(> .md:empty) {
+    display: none;
+}
+.activity {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    color: var(--adbm-muted);
+    font-size: 13px;
+    list-style: none;
+}
+.activity li {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 8px;
+    overflow-wrap: anywhere;
+}
+.activity li.active {
+    color: var(--adbm-text);
+    font-weight: 500;
+}
+.activity .od-icon {
+    width: 14px;
+    height: 14px;
+    color: var(--adbm-accent);
+}
+.activity .failed .od-icon {
+    color: var(--adbm-danger);
+}
+/* Fixed-width digits, so the ticking second does not shake the line. */
+.activity-time {
+    margin-left: 4px;
+    color: var(--adbm-muted);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+.activity-spin {
+    width: 13px;
+    height: 13px;
+    border: 2px solid var(--adbm-border-strong);
+    border-top-color: var(--adbm-accent);
+    border-radius: 50%;
+    animation: activity-spin 0.9s linear infinite;
+}
+.activity-thought {
+    grid-column: 2;
+    max-width: 72ch;
+    margin: 0;
+    color: var(--adbm-muted);
+    font-weight: 400;
+    line-height: 1.55;
+    white-space: pre-line;
+}
+@keyframes activity-spin {
+    to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .activity-spin { animation: none; }
+}
+.msg.user {
+    align-self: flex-end;
+    background-color: var(--adbm-accent-soft);
+    white-space: pre-wrap;
+}
+.msg-tools {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    color: var(--adbm-muted);
+    font-size: 12.5px;
+}
+.msg-tools .od-icon {
+    width: 13px;
+    height: 13px;
+    margin-top: 3px;
+}
+.msg-note {
+    display: flex;
+    flex-direction: column;
+    align-self: flex-start;
+    gap: 6px;
+    max-width: min(85%, 720px);
+    border: 1px solid var(--adbm-border);
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+    padding: 9px 14px;
+}
+.msg-note summary,
+.tool-log summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 13px;
+}
+summary .chev {
+    width: 14px;
+    height: 14px;
+    color: var(--adbm-muted);
+}
+details[open] > summary .chev {
+    transform: rotate(90deg);
+}
+.msg-note .code,
+.tool-log .code {
+    max-height: 220px;
+    font-size: 12px;
+    margin-top: 8px;
+    overflow: auto;
+    padding: 8px 10px;
+    white-space: pre-wrap;
+}
+.chat-start {
+    display: grid;
+    flex: 1 1 auto;
+    place-items: center;
+}
+.chat-examples {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 8px;
+    width: min(560px, 100%);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.chat-examples .pick {
+    width: 100%;
+    height: 100%;
+    background-color: var(--adbm-panel);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13.5px;
+    text-align: left;
+}
+.chat-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0;
+    padding: 0 14px 12px;
+}
+.chat-notice .od-icon {
+    margin-top: 1px;
+    color: var(--adbm-warning);
+}
+.chat-notice a {
+    color: var(--adbm-accent);
+    font-weight: 500;
+}
+
+/* Tools log under the session list: name and status, the details on request. */
+.tool-log {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 280px;
+    margin: 0;
+    overflow-y: auto;
+    padding: 0;
+    list-style: none;
+}
+.tool-log summary .literal {
+    flex: 1 1 auto;
+}
+.tool-log summary {
+    padding: 4px 2px;
+}
+.tool-log details[open] {
+    padding-bottom: 8px;
+}
+.tool-log .label {
+    margin-top: 6px;
+}
+.tool-log .code {
+    margin-top: 4px;
 }
 
 /* Syntax colours for highlighted code, from the app's own palette so they follow light and dark mode. */
@@ -1218,8 +1445,7 @@
 .trend-x {
     position: relative;
     color: var(--adbm-muted);
-    font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 11.5px;
     font-variant-numeric: tabular-nums;
 }
 .trend-y span {
@@ -1260,8 +1486,8 @@
     right: 0;
     transform: translateY(-120%);
     color: var(--adbm-danger);
-    font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
 }
 /* Hover card on the trend chart. */
 .trend-plot {
@@ -1340,8 +1566,8 @@
     align-self: stretch;
     border-top: 1px solid var(--adbm-border);
     color: var(--adbm-muted);
-    font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
     padding-top: 10px;
 }
 .stop-ok {
@@ -1603,6 +1829,162 @@
     font-size: 20px;
     font-weight: 600;
     letter-spacing: -0.02em;
+}
+
+/* Threshold form: metric, operator and value on one line, stacked on phones. */
+.threshold-fields {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 12px;
+    align-items: end;
+}
+
+.threshold-form-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    flex-wrap: wrap;
+}
+
+/* One threshold: the rule, its metric right now, the last day against the limit, the actions. */
+.rule {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) 140px minmax(0, 1fr);
+    align-items: center;
+    gap: 16px 28px;
+}
+/* A fixed width, so the columns line up from card to card whatever the button says. */
+.rule:has(.rule-actions) {
+    grid-template-columns: minmax(0, 1.2fr) 140px minmax(0, 1fr) 246px;
+}
+.rule.is-breach {
+    border-color: var(--adbm-danger);
+}
+.rule.is-breach .metric {
+    color: var(--adbm-danger);
+}
+.rule-edit {
+    grid-column: 1 / -1;
+}
+.rule-name {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.rule-now {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+}
+.rule-chart {
+    height: 44px;
+    margin-bottom: 6px;
+}
+.rule-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+}
+@media (max-width: 1180px) {
+    .rule,
+    .rule:has(.rule-actions) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .rule-trend,
+    .rule-actions {
+        grid-column: 1 / -1;
+    }
+}
+@media (max-width: 480px) {
+    .rule,
+    .rule:has(.rule-actions) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .rule-now {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+    }
+    .rule-actions .btn {
+        min-height: 44px;
+    }
+    .rule-actions .btn:not(.danger) {
+        flex: 1 1 0;
+    }
+}
+
+/* Approvals: what the command does, the command itself, then the facts and the decision. */
+.proposal {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.proposal-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.proposal > .code {
+    font-size: 14px;
+    padding: 16px 18px;
+}
+.proposal-foot {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 24px;
+    flex-wrap: wrap;
+}
+.facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 28px;
+    margin: 0;
+    font-size: 14px;
+}
+.facts dt {
+    color: var(--adbm-muted);
+    font-size: 13px;
+}
+.facts dd {
+    margin: 0;
+    font-weight: 500;
+}
+.facts a {
+    color: var(--adbm-accent);
+}
+.decisions td {
+    vertical-align: top;
+}
+.decisions td:not(.decision-command) {
+    white-space: nowrap;
+}
+.decision-command {
+    width: 100%;
+    min-width: 15rem;
+    overflow-wrap: anywhere;
+}
+.decision-command > span {
+    display: block;
+}
+@media (max-width: 767px) {
+    .table-wrap th,
+    .table-wrap td:not(.decision-command) {
+        white-space: nowrap;
+    }
+    .threshold-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .proposal-foot > .od-row {
+        width: 100%;
+    }
+    .proposal-foot .btn {
+        flex: 1 1 0;
+        min-height: 44px;
+    }
 }
 
 /* The calm counterpart of .alert: shown when every metric is within its threshold. */

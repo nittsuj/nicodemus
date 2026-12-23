@@ -12,7 +12,7 @@ flowchart LR
         appdb[(App database<br/>SQLite)]
     end
     target[(Target databases<br/>MySQL / PostgreSQL)]
-    llm[LLM provider<br/>ITS gateway, Groq, Ollama, OpenAI, Dahl]
+    llm[LLM provider<br/>ITS gateway, Groq, Ollama, OpenAI]
     os[Desktop OS<br/>tray, notifications, autostart]
 
     user --> ui

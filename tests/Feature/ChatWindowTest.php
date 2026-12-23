@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\ActionDecision;
+use App\Enums\ChatRole;
 use App\Livewire\Chat\ChatWindow;
+use App\Models\ActionLog;
 use App\Models\AiSetting;
 use App\Models\ChatMessage;
 use App\Models\ChatSession;
 use App\Models\MetricAnalyzer;
+use App\Models\PendingAction;
 use App\Models\Project;
 use App\Models\QueryDiagnostician;
 use App\Models\ToolExecutionLog;
@@ -193,17 +197,17 @@ class ChatWindowTest extends TestCase
     public function test_switches_the_ai_provider_from_the_chat(): void
     {
         $its = AiSetting::create(['provider' => 'openai_compatible', 'model' => 'qwen3:14b', 'base_url' => 'https://senopati.its.ac.id/llm-gateway/v1', 'api_key' => 'its-key', 'is_active' => true]);
-        $dahl = AiSetting::create(['provider' => 'dahl', 'model' => 'deepseek-ai/DeepSeek-V4-Flash-0731', 'base_url' => 'https://inference.dahl.global/v1', 'api_key' => 'dahl-key', 'is_active' => false]);
+        $groq = AiSetting::create(['provider' => 'groq', 'model' => 'openai/gpt-oss-120b', 'base_url' => 'https://api.groq.com/openai/v1', 'api_key' => 'groq-key', 'is_active' => false]);
         AiSetting::create(['provider' => 'openai', 'model' => 'gpt-4.1-mini', 'base_url' => 'https://api.openai.com/v1', 'api_key' => null, 'is_active' => false]);
 
         Livewire::test(ChatWindow::class)
             ->assertSet('aiSettingId', $its->id)
-            ->assertSee('dahl · deepseek-ai/DeepSeek-V4-Flash-0731')
+            ->assertSee('groq · openai/gpt-oss-120b')
             ->assertDontSee('openai · gpt-4.1-mini')
-            ->set('aiSettingId', $dahl->id)
+            ->set('aiSettingId', $groq->id)
             ->assertDispatched('ai-provider-changed');
 
-        $this->assertTrue($dahl->fresh()->is_active);
+        $this->assertTrue($groq->fresh()->is_active);
         $this->assertFalse($its->fresh()->is_active);
         $this->assertSame('its-key', $its->fresh()->api_key);
     }
@@ -427,5 +431,57 @@ class ChatWindowTest extends TestCase
         });
 
         $this->assertDatabaseHas('chat_messages', ['role' => 'assistant', 'content' => 'Ready.']);
+    }
+
+    public function test_an_approval_outcome_shows_the_decision_not_the_text_written_for_the_model(): void
+    {
+        $user = User::factory()->create();
+        $project = Project::factory()->create();
+        session(['active_project_id' => $project->id]);
+        $session = ChatSession::factory()->create(['user_id' => $user->id, 'project_id' => $project->id]);
+        $action = PendingAction::factory()->create(['project_id' => $project->id, 'chat_session_id' => $session->id]);
+        ActionLog::factory()->create([
+            'project_id' => $project->id,
+            'pending_action_id' => $action->id,
+            'decision' => ActionDecision::Failed,
+            'command' => 'OPTIMIZE TABLE orders',
+            'error' => 'permission denied',
+        ]);
+        ChatMessage::factory()->create([
+            'chat_session_id' => $session->id,
+            'role' => ChatRole::Tool,
+            'content' => 'Approval outcome: it failed. Do not retry automatically.',
+            'meta' => ['source' => 'approval', 'pending_action_id' => $action->id],
+        ]);
+
+        Livewire::actingAs($user)->test(ChatWindow::class)
+            ->assertSeeInOrder(['Gagal', 'OPTIMIZE TABLE orders', 'permission denied'])
+            ->assertDontSee('Do not retry automatically');
+    }
+
+    public function test_an_empty_chat_offers_example_questions_only_with_a_project(): void
+    {
+        $user = User::factory()->create();
+
+        Livewire::actingAs($user)->test(ChatWindow::class)->assertDontSee(ChatWindow::EXAMPLES[0]);
+
+        session(['active_project_id' => Project::factory()->create()->id]);
+
+        Livewire::actingAs($user)->test(ChatWindow::class)->assertSee(ChatWindow::EXAMPLES[0]);
+    }
+
+    public function test_a_missing_api_key_is_announced_before_the_user_asks(): void
+    {
+        AiSetting::query()->delete();
+        $setting = AiSetting::factory()->create(['provider' => 'openai', 'api_key' => '', 'is_active' => true]);
+
+        Livewire::actingAs(User::factory()->staf()->create())->test(ChatWindow::class)
+            ->assertSee('API key OpenAI belum diisi')
+            ->assertSee('Minta admin mengisinya')
+            ->assertDontSee(route('settings.ai'));
+
+        $setting->update(['api_key' => 'sk-test']);
+
+        Livewire::actingAs(User::factory()->admin()->create())->test(ChatWindow::class)->assertDontSee('belum diisi');
     }
 }

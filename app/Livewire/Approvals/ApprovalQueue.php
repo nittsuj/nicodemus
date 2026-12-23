@@ -56,6 +56,7 @@ class ApprovalQueue extends Component
                 'chat_session_id' => $action->chat_session_id,
                 'decision' => ActionDecision::Executed,
                 'command' => $action->command,
+                'actor' => auth()->user()->name,
                 'result' => $result['result'],
                 'executed_at' => now(),
             ]);
@@ -80,6 +81,7 @@ class ApprovalQueue extends Component
             'chat_session_id' => $action->chat_session_id,
             'decision' => ActionDecision::Failed,
             'command' => $action->command,
+            'actor' => auth()->user()->name,
             'error' => $result['error'],
             'executed_at' => now(),
         ]);
@@ -111,6 +113,7 @@ class ApprovalQueue extends Component
             'chat_session_id' => $action->chat_session_id,
             'decision' => ActionDecision::Denied,
             'command' => $action->command,
+            'actor' => auth()->user()->name,
             'executed_at' => null,
         ]);
 
@@ -130,6 +133,7 @@ class ApprovalQueue extends Component
             ? collect()
             : PendingAction::where('project_id', $this->activeProjectId)
                 ->where('status', ActionStatus::Pending)
+                ->with(['project', 'chatSession'])
                 ->latest('proposed_at')
                 ->get();
 

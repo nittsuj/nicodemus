@@ -6,6 +6,7 @@ namespace App\Livewire\Chat;
 
 use App\Enums\ChatRole;
 use App\Enums\ToolSupport;
+use App\Models\ActionLog;
 use App\Models\AiSetting;
 use App\Models\ChatMessage;
 use App\Models\ChatSession;
@@ -17,6 +18,7 @@ use App\Services\Ai\CodeBlocks;
 use App\Services\Ai\HiddenTagStreamFilter;
 use App\Services\Ai\ProposeMutationTool;
 use App\Services\Ai\ProviderFallback;
+use App\Services\Ai\ReplyActivity;
 use App\Services\Ai\ToolExecutionRecorder;
 use App\Services\Ai\ToolSupportVerifier;
 use App\Services\Database\DiagnosticTools;
@@ -24,6 +26,7 @@ use App\Services\Database\TargetConnectionManager;
 use App\Services\Monitoring\MetricSummaryTool;
 use App\Services\Tools\ToolRegistry;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -35,6 +38,9 @@ use Livewire\Component;
 use Prism\Prism\Contracts\Message;
 use Prism\Prism\Facades\Prism;
 use Prism\Prism\Streaming\Events\TextDeltaEvent;
+use Prism\Prism\Streaming\Events\ThinkingEvent;
+use Prism\Prism\Streaming\Events\ToolCallEvent;
+use Prism\Prism\Streaming\Events\ToolResultEvent;
 use Prism\Prism\Tool;
 use Prism\Prism\ValueObjects\Messages\AssistantMessage;
 use Prism\Prism\ValueObjects\Messages\UserMessage;
@@ -44,6 +50,14 @@ use Throwable;
 class ChatWindow extends Component
 {
     public const TOOLS_UNSUPPORTED_WARNING = 'This AI provider does not support function calling, so the diagnostic tools were unavailable and the assistant answered without live database data.';
+
+    /** Starter questions of an empty chat; each one is answered by a diagnostic tool. */
+    public const EXAMPLES = [
+        'Query mana yang paling lambat?',
+        'Apakah connection pool masih sehat?',
+        'Tabel mana yang paling besar dan perlu dirapikan?',
+        'Foreign key mana yang belum punya indeks?',
+    ];
 
     /** Characters of the first prompt kept as a chat's title. */
     public const TITLE_LENGTH = 60;
@@ -55,6 +69,8 @@ class ChatWindow extends Component
     public bool $isSending = false;
 
     public ?string $errorMessage = null;
+
+    private string $shownActivity = '';
 
     public array $messages = [];
 
@@ -121,6 +137,19 @@ class ChatWindow extends Component
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * The active provider's name when its API key is missing, else null.
+     */
+    #[Computed]
+    public function providerWithoutKey(): ?string
+    {
+        $config = AiProviderConfig::resolve(AiSetting::where('is_active', true)->first());
+
+        return $config['api_key'] === '' && AiProviderConfig::apiKeyRequired($config['provider'])
+            ? ProviderFallback::label($config['provider'])
+            : null;
     }
 
     public function updatedAiSettingId(?string $id): void
@@ -223,15 +252,43 @@ class ChatWindow extends Component
 
         $session = ChatSession::withFullHistory()->find($this->chatSessionId);
 
-        $this->messages = ($session?->messages ?? collect())
+        $messages = $session?->messages ?? collect();
+        $decisions = $this->decisionsBehind($messages);
+
+        $this->messages = $messages
             ->reject(fn (ChatMessage $message): bool => self::isEmptyReply($message))
             ->map(fn (ChatMessage $m) => [
                 'role' => $m->role->value,
                 'content' => $m->content,
                 // Already eager-loaded by withFullHistory(), so no query per message.
                 'tools' => self::distinctToolNames($m->toolExecutionLogs->pluck('tool_name')->all()),
+                'tool' => $m->meta['tool'] ?? null,
+                'decision' => $decisions[$m->meta['pending_action_id'] ?? ''] ?? null,
             ])
             ->toArray();
+    }
+
+    /**
+     * The approval decisions reported in this chat, by pending action. Their
+     * message text is written for the model, so the page shows these instead.
+     *
+     * @param  SupportCollection<int, ChatMessage>  $messages
+     * @return array<string, array{decision: string, command: string, error: string|null}>
+     */
+    private function decisionsBehind(SupportCollection $messages): array
+    {
+        $ids = $messages->pluck('meta.pending_action_id')->filter();
+
+        return $ids->isEmpty() ? [] : ActionLog::query()
+            ->whereIn('pending_action_id', $ids)
+            ->oldest()
+            ->get()
+            ->mapWithKeys(fn (ActionLog $log): array => [$log->pending_action_id => [
+                'decision' => $log->decision->value,
+                'command' => $log->command,
+                'error' => $log->error,
+            ]])
+            ->all();
     }
 
     public function send(): void
@@ -249,6 +306,7 @@ class ChatWindow extends Component
             return;
         }
 
+        $startedAt = now();
         $this->input = '';
         $this->errorMessage = null;
         $this->isSending = true;
@@ -303,7 +361,7 @@ class ChatWindow extends Component
                 ->all();
 
             try {
-                $finalContent = $this->replyWithToolFallback($aiConfig, $tools, $history, $verifier);
+                $finalContent = $this->replyWithToolFallback($aiConfig, $tools, $history, $verifier, $recorder);
             } catch (Throwable $exception) {
                 // The provider is down: retry once on the backup provider, but only
                 // if nothing was shown or run yet, so a reply never mixes two models.
@@ -316,7 +374,7 @@ class ChatWindow extends Component
                 }
 
                 $this->errorMessage = null;
-                $finalContent = $this->replyWithToolFallback($backup, $tools, $history, $verifier);
+                $finalContent = $this->replyWithToolFallback($backup, $tools, $history, $verifier, $recorder);
                 $this->errorMessage = trim(self::fallbackNotice($aiConfig, $backup).' '.$this->errorMessage);
             }
 
@@ -335,7 +393,7 @@ class ChatWindow extends Component
             }
 
             if ($finalContent !== '') {
-                $this->messages[] = ['role' => 'assistant', 'content' => $finalContent, 'tools' => $toolNames];
+                $this->messages[] = ['role' => 'assistant', 'content' => $finalContent, 'tools' => $toolNames, 'ms' => (int) $startedAt->diffInMilliseconds(now())];
             }
 
             // The agent may have queued a proposal; let the sidebar badge catch up.
@@ -402,7 +460,7 @@ class ChatWindow extends Component
      * @param  array<int, Tool>  $tools
      * @param  array<int, Message>  $history
      */
-    private function replyWithToolFallback(array $aiConfig, array $tools, array $history, ToolSupportVerifier $verifier): string
+    private function replyWithToolFallback(array $aiConfig, array $tools, array $history, ToolSupportVerifier $verifier, ToolExecutionRecorder $recorder): string
     {
         if ($tools !== [] && $verifier->cached($aiConfig) === ToolSupport::Unsupported) {
             $tools = [];
@@ -410,7 +468,7 @@ class ChatWindow extends Component
         }
 
         try {
-            return $this->streamReply($aiConfig, $tools, $history);
+            return $this->streamReply($aiConfig, $tools, $history, $recorder);
         } catch (Throwable $exception) {
             if ($tools === [] || ! ToolSupportVerifier::indicatesUnsupportedTools($exception)) {
                 throw $exception;
@@ -419,7 +477,7 @@ class ChatWindow extends Component
             $verifier->remember($aiConfig, ToolSupport::Unsupported);
             $this->errorMessage = self::TOOLS_UNSUPPORTED_WARNING;
 
-            return $this->streamReply($aiConfig, [], $history);
+            return $this->streamReply($aiConfig, [], $history, $recorder);
         }
     }
 
@@ -444,7 +502,7 @@ class ChatWindow extends Component
      * @param  array<int, Tool>  $tools
      * @param  array<int, Message>  $history
      */
-    private function streamReply(array $aiConfig, array $tools, array $history): string
+    private function streamReply(array $aiConfig, array $tools, array $history, ToolExecutionRecorder $recorder): string
     {
         $this->assistantContent = '';
 
@@ -453,7 +511,7 @@ class ChatWindow extends Component
                 'api_key' => $aiConfig['api_key'],
                 'url' => $aiConfig['base_url'],
             ])
-            ->withClientOptions(AiProviderConfig::clientOptions())
+            ->withClientOptions(AiProviderConfig::streamOptions())
             ->withSystemPrompt(self::systemPrompt($tools === []))
             ->withMessages($history)
             ->withMaxSteps(6);
@@ -463,11 +521,37 @@ class ChatWindow extends Component
         }
 
         $filter = new HiddenTagStreamFilter;
+        $activity = new ReplyActivity;
 
         foreach ($request->asStream() as $event) {
+            // Reasoning arrives as its own events or inside <think> tags, by provider.
+            $thought = $event instanceof ThinkingEvent ? $event->delta : '';
+            $visible = '';
+
             if ($event instanceof TextDeltaEvent) {
-                $this->appendVisibleDelta($filter->push($event->delta));
+                $visible = $filter->push($event->delta);
+                $thought = $filter->takeHidden();
             }
+
+            if ($thought !== '') {
+                $activity->thinking($thought);
+            }
+
+            if (trim($visible) !== '') {
+                $activity->writing();
+            }
+
+            if ($event instanceof ToolCallEvent) {
+                $activity->toolStarted($event->toolCall);
+            }
+
+            if ($event instanceof ToolResultEvent) {
+                $result = $event->toolResult;
+                $activity->toolFinished($result->toolCallId, $event->success, $recorder->durationOf($result->toolName, $result->args));
+            }
+
+            $this->streamActivity($activity);
+            $this->appendVisibleDelta($visible);
         }
 
         $this->appendVisibleDelta($filter->flush());
@@ -488,6 +572,19 @@ class ChatWindow extends Component
         }
 
         return $prompt;
+    }
+
+    /**
+     * Shows the current steps above the reply, only when they changed.
+     */
+    private function streamActivity(ReplyActivity $activity): void
+    {
+        $html = $activity->render();
+
+        if ($html !== $this->shownActivity) {
+            $this->shownActivity = $html;
+            $this->stream(to: 'activity', content: $html, replace: true);
+        }
     }
 
     private function appendVisibleDelta(string $delta): void

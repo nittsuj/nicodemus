@@ -7,8 +7,11 @@ namespace App\Livewire\Projects;
 use App\Enums\MetricKey;
 use App\Enums\ThresholdOperator;
 use App\Livewire\Concerns\ShowsToasts;
+use App\Models\Project;
 use App\Models\Threshold;
+use App\Services\Monitoring\MetricSeriesService;
 use App\Support\Rbac;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Title;
@@ -18,6 +21,9 @@ use Livewire\Component;
 class ThresholdManager extends Component
 {
     use ShowsToasts;
+
+    /** How far back a rule's chart and its "over the limit" share look. */
+    private const TREND_MINUTES = 1440;
 
     public ?string $activeProjectId = null;
 
@@ -118,16 +124,50 @@ class ThresholdManager extends Component
         $this->operator = 'gt';
         $this->value = 80.0;
         $this->enabled = true;
+        $this->resetValidation();
     }
 
-    public function render(): View
+    /**
+     * Every rule with the last 24 hours of its metric: the latest value, whether
+     * it breaches right now, and how much of the day was spent over the limit.
+     *
+     * @param  Collection<string, array<string, mixed>>  $series
+     * @return Collection<int, array{threshold: Threshold, metric: MetricKey|null, trend: array<string, mixed>|null, breached: bool, over_pct: int}>
+     */
+    private function rulesWithTrend(Project $project, Collection $series): Collection
     {
-        $thresholds = Threshold::where('project_id', $this->activeProjectId)
-            ->orderBy('key')
-            ->get();
+        return $project->thresholds()->orderBy('key')->orderBy('value')->get()
+            ->toBase()
+            ->map(function (Threshold $threshold) use ($series): array {
+                $trend = $series->get($threshold->key);
+
+                // Asks the operator, not isBreachedBy(): a paused rule also shows how often it would fire.
+                $over = $trend === null ? 0 : 100 * $trend['values']
+                    ->filter(fn (float $value): bool => $threshold->operator->matches($value, $threshold->value))
+                    ->count() / $trend['values']->count();
+
+                return [
+                    'threshold' => $threshold,
+                    'metric' => MetricKey::tryFrom($threshold->key),
+                    'trend' => $trend,
+                    'breached' => $trend !== null && $threshold->isBreachedBy($trend['latest']),
+                    // Rounded up, so a short spike never reads as "never".
+                    'over_pct' => (int) ceil($over),
+                ];
+            });
+    }
+
+    public function render(MetricSeriesService $metrics): View
+    {
+        $project = Project::find($this->activeProjectId);
+        $series = $project === null ? collect() : $metrics->series($project, self::TREND_MINUTES);
+        $rules = $project === null ? collect() : $this->rulesWithTrend($project, $series);
 
         return view('livewire.projects.threshold-manager', [
-            'thresholds' => $thresholds,
+            'hasProject' => $project !== null,
+            'rules' => $rules,
+            'breachedCount' => $rules->where('breached', true)->count(),
+            'series' => $series,
             'operators' => ThresholdOperator::cases(),
             'metricKeys' => MetricKey::cases(),
         ]);

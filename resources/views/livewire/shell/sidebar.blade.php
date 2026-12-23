@@ -85,7 +85,7 @@
                 </li>
                 <li>
                     <a href="{{ route('admin.users') }}" @if(request()->routeIs('admin.users')) aria-current="page" @endif>
-                        <svg class="od-icon"><use href="#i-shield" /></svg>
+                        <svg class="od-icon"><use href="#i-users" /></svg>
                         Pengguna
                     </a>
                 </li>
@@ -99,7 +99,7 @@
                title="{{ $provider['base_url'] }}">
                 <span class="dot {{ $hasKey ? '' : 'warn' }}"></span>
                 <span class="od-stack" style="gap:1px;min-width:0">
-                    <span class="mono small od-truncate">{{ $provider['model'] }}</span>
+                    <span class="literal small od-truncate">{{ $provider['model'] }}</span>
                     <span class="muted small">{{ $hasKey ? 'Agen siap' : 'API key belum diisi' }}</span>
                 </span>
             </a>
@@ -107,7 +107,7 @@
             <span class="provider" title="{{ $provider['base_url'] }}">
                 <span class="dot {{ $hasKey ? '' : 'warn' }}"></span>
                 <span class="od-stack" style="gap:1px;min-width:0">
-                    <span class="mono small od-truncate">{{ $provider['model'] }}</span>
+                    <span class="literal small od-truncate">{{ $provider['model'] }}</span>
                     <span class="muted small">{{ $hasKey ? 'Agen siap' : 'API key belum diisi' }}</span>
                 </span>
             </span>

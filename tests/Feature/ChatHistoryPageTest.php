@@ -97,7 +97,7 @@ class ChatHistoryPageTest extends TestCase
             ->assertOk()
             ->assertSee('Why is checkout slow?')
             ->assertSee('<strong>orders</strong>', false)
-            ->assertSeeInOrder(['Query Diagnostician', 'analyze_table_bloat', 'success', '42 ms'])
+            ->assertSeeInOrder(['Query Diagnostician', 'analyze_table_bloat', 'Sukses', '42 ms'])
             ->assertSee('38% dead rows')
             ->assertSeeInOrder(['get_slow_queries', 'error'])
             ->assertSee('Connection to the target database timed out.');

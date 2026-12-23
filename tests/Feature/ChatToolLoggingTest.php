@@ -23,8 +23,13 @@ use Prism\Prism\PrismManager;
 use Prism\Prism\Providers\Provider;
 use Prism\Prism\Streaming\EventID;
 use Prism\Prism\Streaming\Events\TextDeltaEvent;
+use Prism\Prism\Streaming\Events\ToolCallEvent;
+use Prism\Prism\Streaming\Events\ToolResultEvent;
 use Prism\Prism\Text\Request as TextRequest;
 use Prism\Prism\Tool;
+use Prism\Prism\ValueObjects\ToolCall;
+use Prism\Prism\ValueObjects\ToolError;
+use Prism\Prism\ValueObjects\ToolResult;
 use Tests\TestCase;
 
 class ChatToolLoggingTest extends TestCase
@@ -76,7 +81,18 @@ class ChatToolLoggingTest extends TestCase
                         $tools = collect($request->tools())->keyBy(fn (Tool $tool): string => $tool->name());
 
                         foreach ($this->manager->toolCalls as [$name, $arguments]) {
-                            call_user_func_array($tools[$name]->handle(...), $arguments);
+                            $call = new ToolCall(EventID::generate(), $name, $arguments);
+                            yield new ToolCallEvent(id: EventID::generate(), timestamp: time(), toolCall: $call, messageId: 'reply');
+
+                            $output = call_user_func_array($tools[$name]->handle(...), $arguments);
+
+                            yield new ToolResultEvent(
+                                id: EventID::generate(),
+                                timestamp: time(),
+                                toolResult: new ToolResult($call->id, $name, $arguments, null),
+                                messageId: 'reply',
+                                success: ! $output instanceof ToolError,
+                            );
                         }
 
                         if ($this->manager->reply !== '') {
@@ -150,7 +166,8 @@ class ChatToolLoggingTest extends TestCase
             ->set('input', 'How is the CPU?')
             ->call('send')
             ->assertHasNoErrors()
-            ->assertSee('Alat: get_metric_summary');
+            ->assertSee('Alat: get_metric_summary')
+            ->assertSee('Dijawab dalam');
 
         $reply = collect($component->get('messages'))->firstWhere('role', 'assistant');
         $this->assertSame(['get_metric_summary'], $reply['tools']);
@@ -250,5 +267,26 @@ class ChatToolLoggingTest extends TestCase
         $log = $this->assistantReply()->toolExecutionLogs()->sole();
         $this->assertSame(ToolExecutionStatus::Error, $log->status);
         $this->assertNull($log->result);
+    }
+
+    public function test_the_running_tool_is_streamed_as_a_step_before_the_answer(): void
+    {
+        $this->providerCalling([['get_metric_summary', ['window_minutes' => 30]]], 'CPU has been flat.');
+
+        // Livewire flushes every chunk, so only an output callback still sees them.
+        $streamed = '';
+        ob_start(function (string $chunk) use (&$streamed): string {
+            $streamed .= $chunk;
+
+            return '';
+        });
+        $this->send('How is the CPU?');
+        ob_end_clean();
+
+        $step = strpos($streamed, 'Membaca ringkasan metrik');
+        $answer = strpos($streamed, '"name":"assistantContent"');
+        $this->assertNotFalse($step);
+        $this->assertNotFalse($answer);
+        $this->assertLessThan($answer, $step);
     }
 }

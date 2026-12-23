@@ -40,7 +40,7 @@ class RbacRolesTest extends TestCase
 
     public function test_migration_assigns_roles_to_existing_users(): void
     {
-        $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+        $this->artisan('migrate:rollback', ['--path' => 'database/migrations/2026_12_14_000002_seed_roles_and_permissions.php'])->assertSuccessful();
 
         $users = User::factory()->count(3)->create()->sortBy('id')->values();
 

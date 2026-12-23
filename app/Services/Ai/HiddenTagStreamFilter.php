@@ -18,6 +18,8 @@ final class HiddenTagStreamFilter
 
     private bool $insideTag = false;
 
+    private string $hidden = '';
+
     public function push(string $chunk): string
     {
         $this->buffer .= $chunk;
@@ -28,9 +30,14 @@ final class HiddenTagStreamFilter
                 $end = strpos($this->buffer, self::CLOSE_TAG);
 
                 if ($end === false) {
+                    $safe = $this->withoutPartialTag($this->buffer, self::CLOSE_TAG);
+                    $this->hidden .= $safe;
+                    $this->buffer = substr($this->buffer, strlen($safe));
+
                     return $visible;
                 }
 
+                $this->hidden .= substr($this->buffer, 0, $end);
                 $this->buffer = substr($this->buffer, $end + strlen(self::CLOSE_TAG));
                 $this->insideTag = false;
 
@@ -40,7 +47,7 @@ final class HiddenTagStreamFilter
             $start = strpos($this->buffer, self::OPEN_TAG);
 
             if ($start === false) {
-                $safe = $this->withoutPartialOpenTag($this->buffer);
+                $safe = $this->withoutPartialTag($this->buffer, self::OPEN_TAG);
                 $visible .= $safe;
                 $this->buffer = substr($this->buffer, strlen($safe));
 
@@ -51,6 +58,18 @@ final class HiddenTagStreamFilter
             $this->buffer = substr($this->buffer, $start + strlen(self::OPEN_TAG));
             $this->insideTag = true;
         }
+    }
+
+    /**
+     * The reasoning removed since the last call, for showing what the model is
+     * thinking about while it works.
+     */
+    public function takeHidden(): string
+    {
+        $hidden = $this->hidden;
+        $this->hidden = '';
+
+        return $hidden;
     }
 
     /**
@@ -73,14 +92,14 @@ final class HiddenTagStreamFilter
     }
 
     /**
-     * Hold back a suffix that could be the beginning of an opening tag.
+     * Hold back a suffix that could be the beginning of the tag.
      */
-    private function withoutPartialOpenTag(string $text): string
+    private function withoutPartialTag(string $text, string $tag): string
     {
-        $max = min(strlen($text), strlen(self::OPEN_TAG) - 1);
+        $max = min(strlen($text), strlen($tag) - 1);
 
         for ($length = $max; $length > 0; $length--) {
-            if (substr($text, -$length) === substr(self::OPEN_TAG, 0, $length)) {
+            if (substr($text, -$length) === substr($tag, 0, $length)) {
                 return substr($text, 0, strlen($text) - $length);
             }
         }

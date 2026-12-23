@@ -11,7 +11,7 @@
         @forelse ($session->messages as $message)
             <article class="card od-stack" style="gap:8px">
                 <div class="od-row" style="gap:8px">
-                    <span class="badge {{ $message->role->value === 'user' ? 'info' : '' }}">{{ $message->role->value }}</span>
+                    <span class="badge {{ $message->role->value === 'user' ? 'info' : '' }}">{{ $message->role->label() }}</span>
                     <span class="muted small">{{ $message->created_at->format('Y-m-d H:i:s') }}</span>
                 </div>
 
@@ -27,36 +27,38 @@
                 @endif
 
                 @if ($message->toolExecutionLogs->isNotEmpty())
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th>Agen</th>
-                                <th>Alat</th>
-                                <th>Status</th>
-                                <th>Durasi</th>
-                                <th>Detail</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($message->toolExecutionLogs as $log)
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead>
                                 <tr>
-                                    <td>{{ $log->loggable?->name ?? 'Tidak diketahui' }}</td>
-                                    <td class="mono">{{ $log->tool_name }}</td>
-                                    <td>
-                                        <span class="badge {{ $log->status->value === 'success' ? 'ok' : 'breach' }}">{{ $log->status->value }}</span>
-                                    </td>
-                                    <td style="font-variant-numeric:tabular-nums">{{ $log->duration_ms !== null ? $log->duration_ms.' ms' : 'n/a' }}</td>
-                                    <td>
-                                        <details>
-                                            <summary class="small">Argumen &amp; hasil</summary>
-                                            <pre class="mono small" style="white-space:pre-wrap;max-width:520px">{{ json_encode($log->arguments, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
-                                            <pre class="mono small" style="white-space:pre-wrap;max-width:520px">{{ $log->error ?? $log->result }}</pre>
-                                        </details>
-                                    </td>
+                                    <th>Agen</th>
+                                    <th>Alat</th>
+                                    <th>Status</th>
+                                    <th>Durasi</th>
+                                    <th>Detail</th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @foreach ($message->toolExecutionLogs as $log)
+                                    <tr>
+                                        <td>{{ $log->loggable?->name ?? 'Tidak diketahui' }}</td>
+                                        <td class="literal">{{ $log->tool_name }}</td>
+                                        <td>
+                                            <span class="badge {{ $log->status->value === 'success' ? 'ok' : 'breach' }}">{{ $log->status->label() }}</span>
+                                        </td>
+                                        <td style="font-variant-numeric:tabular-nums">{{ $log->duration_ms !== null ? $log->duration_ms.' ms' : 'n/a' }}</td>
+                                        <td>
+                                            <details>
+                                                <summary class="small">Argumen &amp; hasil</summary>
+                                                <pre class="code" style="white-space:pre-wrap;overflow-wrap:anywhere;max-width:520px;margin-top:6px">{{ json_encode($log->arguments, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
+                                                <pre class="code" style="white-space:pre-wrap;overflow-wrap:anywhere;max-width:520px;margin-top:6px">{{ $log->error ?? $log->result }}</pre>
+                                            </details>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
                 @endif
             </article>
         @empty

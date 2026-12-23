@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Livewire\Projects\ThresholdManager;
+use App\Models\MetricSample;
 use App\Models\Project;
 use App\Models\Threshold;
 use App\Models\User;
@@ -140,5 +141,51 @@ class ThresholdManagerTest extends TestCase
 
         $this->expectException(ModelNotFoundException::class);
         Livewire::test(ThresholdManager::class)->call('delete', $threshold->id);
+    }
+
+    public function test_shows_how_each_rule_stands_against_the_last_day(): void
+    {
+        $project = Project::factory()->create();
+        session(['active_project_id' => $project->id]);
+        Threshold::factory()->for($project)->create(['key' => 'connection_pool_used', 'operator' => 'gt', 'value' => 80, 'enabled' => true]);
+        Threshold::factory()->for($project)->create(['key' => 'connection_pool_used', 'operator' => 'gt', 'value' => 95, 'enabled' => true]);
+        Threshold::factory()->for($project)->create(['key' => 'locks', 'operator' => 'gt', 'value' => 5, 'enabled' => true]);
+
+        foreach ([40, 50, 60, 90] as $i => $value) {
+            MetricSample::factory()->for($project)->create([
+                'key' => 'connection_pool_used',
+                'value' => $value,
+                'captured_at' => now()->subMinutes(40 - $i * 10),
+            ]);
+        }
+
+        Livewire::test(ThresholdManager::class)
+            ->assertSee('1 lewat batas')
+            ->assertSeeHtmlInOrder([
+                'lebih dari <strong>80%</strong>', '90.0%', 'Lewat batas', '<strong>25%</strong> sampel 24 jam terakhir lewat batas',
+                'lebih dari <strong>95%</strong>', '90.0%', 'Normal', 'Selalu dalam batas 24 jam terakhir',
+                'Lock', 'Belum ada data',
+            ])
+            ->assertSeeHtml('24 jam terakhir: <strong>40.0</strong> sampai <strong>90.0</strong>, sekarang <strong>90.0</strong>.');
+    }
+
+    public function test_a_paused_rule_is_not_reported_as_breached(): void
+    {
+        $project = Project::factory()->create();
+        session(['active_project_id' => $project->id]);
+        Threshold::factory()->for($project)->create(['key' => 'connection_pool_used', 'operator' => 'gt', 'value' => 80, 'enabled' => false]);
+        MetricSample::factory()->for($project)->create(['key' => 'connection_pool_used', 'value' => 90, 'captured_at' => now()]);
+
+        Livewire::test(ThresholdManager::class)
+            ->assertSee('Nonaktif')
+            ->assertDontSee('1 lewat batas')
+            ->assertSeeHtml('<strong>100%</strong> sampel 24 jam terakhir lewat batas');
+    }
+
+    public function test_without_a_project_the_page_asks_for_one_instead_of_offering_the_form(): void
+    {
+        Livewire::test(ThresholdManager::class)
+            ->assertSee('Belum ada project dipilih')
+            ->assertDontSee('Tambah threshold');
     }
 }

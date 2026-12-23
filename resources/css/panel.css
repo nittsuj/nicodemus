@@ -1,0 +1,11 @@
+/* The app's fonts for the Filament panel (/panel), which does not load app.css. */
+@import '@fontsource/space-grotesk/600.css';
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+
+.fi-logo,
+.fi-header-heading,
+.fi-wi-stats-overview-stat-value {
+    font-family: 'Space Grotesk', 'IBM Plex Sans', sans-serif;
+}

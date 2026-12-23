@@ -37,7 +37,7 @@
                                 Menunggu worker antrean…
                                 @break
                             @case(\App\Enums\ScanStatus::Running)
-                                Memeriksa <span class="mono">{{ $run->current_table ?? '…' }}</span>
+                                Memeriksa <span class="literal">{{ $run->current_table ?? '…' }}</span>
                                 ({{ $run->processed }}/{{ $run->total }})
                                 @break
                             @case(\App\Enums\ScanStatus::Done)
@@ -79,7 +79,7 @@
                 <ul class="od-stack" style="gap:8px;list-style:none;margin:0;padding:0">
                     @foreach ($run->findings as $finding)
                         <li class="od-stack" style="gap:2px" wire:key="finding-{{ $finding['table'] }}">
-                            <span class="mono" style="font-weight:600">{{ $finding['table'] }}</span>
+                            <span class="literal" style="font-weight:600">{{ $finding['table'] }}</span>
                             @foreach ($finding['issues'] as $issue)
                                 <span class="muted small">{{ $issue }}</span>
                             @endforeach

@@ -15,7 +15,7 @@
             <select class="input" name="status" aria-label="Filter status" style="width:auto">
                 <option value="">Semua status</option>
                 @foreach (\App\Enums\ToolExecutionStatus::cases() as $case)
-                    <option value="{{ $case->value }}" @selected($filters['status'] === $case->value)>{{ $case->value }}</option>
+                    <option value="{{ $case->value }}" @selected($filters['status'] === $case->value)>{{ $case->label() }}</option>
                 @endforeach
             </select>
             <select class="input" name="agent" aria-label="Filter agen" style="width:auto">
@@ -33,45 +33,47 @@
         @if ($logs->isEmpty())
             <x-empty icon="chat">{{ $filtering ? 'Tidak ada log yang cocok.' : 'Belum ada log alat.' }}</x-empty>
         @else
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Waktu</th>
-                        <th>Alat</th>
-                        <th>Agen</th>
-                        <th>Status</th>
-                        <th>Durasi</th>
-                        <th>Percakapan</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($logs as $log)
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
                         <tr>
-                            <td class="muted small" title="{{ $log->created_at }}">{{ $log->created_at->diffForHumans() }}</td>
-                            <td>
-                                <code class="mono">{{ $log->tool_name }}</code>
-                                <details>
-                                    <summary class="small">Argumen &amp; hasil</summary>
-                                    <pre class="mono small" style="white-space:pre-wrap;max-width:520px">{{ json_encode($log->arguments, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
-                                    <pre class="mono small" style="white-space:pre-wrap;max-width:520px">{{ \Illuminate\Support\Str::limit($log->error ?? $log->result ?? '', 500) }}</pre>
-                                </details>
-                            </td>
-                            <td>{{ $log->loggable?->name ?? '—' }}</td>
-                            <td>
-                                <span class="badge {{ $log->status->value === 'success' ? 'ok' : 'breach' }}">{{ $log->status->value }}</span>
-                            </td>
-                            <td style="font-variant-numeric:tabular-nums">{{ $log->duration_ms !== null ? $log->duration_ms.' ms' : '—' }}</td>
-                            <td>
-                                @if ($log->chatMessage)
-                                    <a href="{{ route('chat.history.show', $log->chatMessage->chat_session_id) }}">Buka</a>
-                                @else
-                                    <span class="muted small">API</span>
-                                @endif
-                            </td>
+                            <th>Waktu</th>
+                            <th>Alat</th>
+                            <th>Agen</th>
+                            <th>Status</th>
+                            <th>Durasi</th>
+                            <th>Percakapan</th>
                         </tr>
-                    @endforeach
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @foreach ($logs as $log)
+                            <tr>
+                                <td class="muted small" title="{{ $log->created_at }}">{{ $log->created_at->diffForHumans() }}</td>
+                                <td>
+                                    <code class="literal">{{ $log->tool_name }}</code>
+                                    <details>
+                                        <summary class="small">Argumen &amp; hasil</summary>
+                                        <pre class="code" style="white-space:pre-wrap;overflow-wrap:anywhere;max-width:520px;margin-top:6px">{{ json_encode($log->arguments, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
+                                        <pre class="code" style="white-space:pre-wrap;overflow-wrap:anywhere;max-width:520px;margin-top:6px">{{ \Illuminate\Support\Str::limit($log->error ?? $log->result ?? '', 500) }}</pre>
+                                    </details>
+                                </td>
+                                <td>{{ $log->loggable?->name ?? '—' }}</td>
+                                <td>
+                                    <span class="badge {{ $log->status->value === 'success' ? 'ok' : 'breach' }}">{{ $log->status->label() }}</span>
+                                </td>
+                                <td style="font-variant-numeric:tabular-nums">{{ $log->duration_ms !== null ? $log->duration_ms.' ms' : '—' }}</td>
+                                <td>
+                                    @if ($log->chatMessage)
+                                        <a href="{{ route('chat.history.show', $log->chatMessage->chat_session_id) }}">Buka</a>
+                                    @else
+                                        <span class="muted small">API</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
 
             {{ $logs->links('partials.pagination') }}
         @endif
