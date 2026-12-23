@@ -19,6 +19,17 @@ class TopToolsChart extends ChartWidget
         return 'bar';
     }
 
+    protected function getOptions(): array
+    {
+        // Filament sets the page's font on the chart as a whole, but the labels do not pick it up.
+        $font = ['font' => ['family' => "'IBM Plex Sans', sans-serif"]];
+
+        return [
+            'scales' => ['x' => ['ticks' => $font], 'y' => ['ticks' => $font]],
+            'plugins' => ['legend' => ['labels' => $font]],
+        ];
+    }
+
     protected function getData(): array
     {
         $rows = ToolExecutionLog::query()

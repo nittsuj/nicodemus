@@ -238,7 +238,7 @@ class DemoSeeder extends Seeder
                     'project_id' => $projectId,
                     'project_name' => $projectName,
                     'engine' => 'mysql',
-                    'actor' => 'user',
+                    'actor' => 'Demo Admin',
                     'updated_at' => $now,
                 ], $log));
             }

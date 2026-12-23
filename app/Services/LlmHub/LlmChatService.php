@@ -61,7 +61,7 @@ final class LlmChatService
      */
     private function generateWith(array $config, string $prompt): LlmResult
     {
-        $response = $this->request($config, $prompt)->asText();
+        $response = $this->request($config, $prompt, AiProviderConfig::clientOptions())->asText();
 
         $filter = new HiddenTagStreamFilter;
         $text = $filter->push($response->text).$filter->flush();
@@ -112,7 +112,7 @@ final class LlmChatService
         $text = '';
         $usage = null;
 
-        foreach ($this->request($config, $prompt)->asStream() as $event) {
+        foreach ($this->request($config, $prompt, AiProviderConfig::streamOptions())->asStream() as $event) {
             if ($event instanceof StreamEndEvent) {
                 $usage = $event->usage;
             }
@@ -155,15 +155,16 @@ final class LlmChatService
 
     /**
      * @param  array{provider: string, model: string, base_url: string, prism: string, api_key: string}  $config
+     * @param  array<string, int|bool>  $clientOptions
      */
-    private function request(array $config, string $prompt): PendingRequest
+    private function request(array $config, string $prompt, array $clientOptions): PendingRequest
     {
         return Prism::text()
             ->using($config['prism'], $config['model'], [
                 'api_key' => $config['api_key'],
                 'url' => $config['base_url'],
             ])
-            ->withClientOptions(AiProviderConfig::clientOptions())
+            ->withClientOptions($clientOptions)
             ->withSystemPrompt((string) config('llm-hub.system_prompt'))
             ->withPrompt($prompt);
     }

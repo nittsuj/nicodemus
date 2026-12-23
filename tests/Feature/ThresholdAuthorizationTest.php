@@ -63,7 +63,7 @@ class ThresholdAuthorizationTest extends TestCase
             ->get(route('thresholds'))
             ->assertOk()
             ->assertSee('Aturan')
-            ->assertSee('80.0')
+            ->assertSee('80%')
             ->assertDontSee('Tambah threshold')
             ->assertDontSee('wire:click="toggle(', false)
             ->assertDontSee('wire:click="edit(', false)

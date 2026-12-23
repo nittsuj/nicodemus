@@ -65,6 +65,17 @@ final class ToolExecutionRecorder
         $this->record($tool, $arguments, new ToolError($exception->getMessage()), $durationMs);
     }
 
+    /**
+     * How long the latest call of this tool with these arguments took.
+     *
+     * @param  array<array-key, mixed>  $arguments
+     */
+    public function durationOf(string $tool, array $arguments): ?int
+    {
+        return collect($this->executions)
+            ->last(fn (array $execution): bool => $execution['tool_name'] === $tool && $execution['arguments'] == $arguments)['duration_ms'] ?? null;
+    }
+
     public function hasExecutions(): bool
     {
         return $this->executions !== [];

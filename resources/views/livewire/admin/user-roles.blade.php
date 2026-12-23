@@ -9,44 +9,46 @@
             <span class="badge">{{ $users->count() }} pengguna</span>
         </div>
 
-        <table class="table">
-            <thead>
-                <tr>
-                    <th>Nama</th>
-                    <th>Email</th>
-                    <th>Peran</th>
-                    <th>Ubah peran</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($users as $user)
-                    @php
-                        $currentRole = $user->roles->first()?->name;
-                        $isSelf = $user->id === auth()->id();
-                    @endphp
-                    <tr wire:key="user-{{ $user->id }}">
-                        <td>{{ $user->name }}</td>
-                        <td class="mono small">{{ $user->email }}</td>
-                        <td>
-                            <span class="badge {{ $currentRole === \App\Support\Rbac::ADMIN ? 'ok' : '' }}">
-                                {{ $currentRole ?? '—' }}
-                            </span>
-                        </td>
-                        <td>
-                            <select
-                                class="input"
-                                aria-label="Peran untuk {{ $user->name }}"
-                                wire:change="setRole({{ $user->id }}, $event.target.value)"
-                                @disabled($isSelf)
-                            >
-                                @foreach ($roles as $role)
-                                    <option value="{{ $role }}" @selected($currentRole === $role)>{{ $role }}</option>
-                                @endforeach
-                            </select>
-                        </td>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Nama</th>
+                        <th>Email</th>
+                        <th>Peran</th>
+                        <th>Ubah peran</th>
                     </tr>
-                @endforeach
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach ($users as $user)
+                        @php
+                            $currentRole = $user->roles->first()?->name;
+                            $isSelf = $user->id === auth()->id();
+                        @endphp
+                        <tr wire:key="user-{{ $user->id }}">
+                            <td>{{ $user->name }}</td>
+                            <td class="small">{{ $user->email }}</td>
+                            <td>
+                                <span class="badge {{ $currentRole === \App\Support\Rbac::ADMIN ? 'ok' : '' }}">
+                                    {{ $currentRole ?? '—' }}
+                                </span>
+                            </td>
+                            <td>
+                                <select
+                                    class="input"
+                                    aria-label="Peran untuk {{ $user->name }}"
+                                    wire:change="setRole({{ $user->id }}, $event.target.value)"
+                                    @disabled($isSelf)
+                                >
+                                    @foreach ($roles as $role)
+                                        <option value="{{ $role }}" @selected($currentRole === $role)>{{ $role }}</option>
+                                    @endforeach
+                                </select>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
     </section>
 </div>

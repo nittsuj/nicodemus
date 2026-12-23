@@ -63,7 +63,8 @@ enum MetricKey: string
             self::ConnectionPoolUsed, self::CpuUserPct, self::RollbackRatio, self::BufferHitRatio => '%',
             self::ActiveConnections, self::Locks, self::LongRunningQueries, self::LockWaitingSessions => 'count',
             self::Load1m => 'load',
-            self::Commits, self::SlowQueriesPerMinute => 'per sample',
+            self::SlowQueriesPerMinute => 'per menit',
+            self::Commits => 'per sampel',
         };
     }
 

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\ActionCategory;
+use App\Enums\ActionDecision;
 use App\Enums\ActionStatus;
 use App\Livewire\Approvals\ApprovalQueue;
+use App\Models\ActionLog;
 use App\Models\ChatSession;
 use App\Models\PendingAction;
 use App\Models\Project;
@@ -54,6 +56,7 @@ class ApprovalQueueTest extends TestCase
         $this->assertDatabaseHas('action_logs', [
             'pending_action_id' => $action->id,
             'decision' => 'executed',
+            'actor' => auth()->user()->name,
         ]);
     }
 
@@ -79,6 +82,7 @@ class ApprovalQueueTest extends TestCase
         $this->assertDatabaseHas('action_logs', [
             'pending_action_id' => $action->id,
             'decision' => 'denied',
+            'actor' => auth()->user()->name,
         ]);
     }
 
@@ -139,6 +143,55 @@ class ApprovalQueueTest extends TestCase
             'chat_session_id' => $session->id,
             'role' => 'tool',
         ]);
+    }
+
+    public function test_links_to_the_originating_chat_only_for_its_owner(): void
+    {
+        $project = Project::factory()->create();
+        session(['active_project_id' => $project->id]);
+        $mine = ChatSession::factory()->for($project)->create(['user_id' => auth()->id(), 'title' => 'Chat saya']);
+        $theirs = ChatSession::factory()->for($project)->create(['user_id' => User::factory()->create()->id, 'title' => 'Chat orang lain']);
+
+        foreach ([$mine, $theirs] as $session) {
+            PendingAction::factory()->create([
+                'project_id' => $project->id,
+                'chat_session_id' => $session->id,
+                'status' => ActionStatus::Pending,
+                'proposed_at' => now(),
+            ]);
+        }
+
+        Livewire::test(ApprovalQueue::class)
+            ->assertSee('Chat saya')
+            ->assertSeeHtml(route('chat.history.show', $mine))
+            ->assertDontSee('Chat orang lain')
+            ->assertDontSeeHtml(route('chat.history.show', $theirs));
+    }
+
+    public function test_history_shows_who_decided_and_why_it_failed(): void
+    {
+        $project = Project::factory()->create();
+        session(['active_project_id' => $project->id]);
+
+        ActionLog::factory()->create([
+            'project_id' => $project->id,
+            'decision' => ActionDecision::Failed,
+            'command' => 'VACUUM FULL',
+            'error' => 'permission denied for table',
+            'actor' => 'Rina',
+        ]);
+
+        Livewire::test(ApprovalQueue::class)
+            ->assertSeeInOrder(['Gagal', 'VACUUM FULL', 'permission denied for table', 'Rina']);
+    }
+
+    public function test_asks_for_a_project_when_none_is_active(): void
+    {
+        session()->forget('active_project_id');
+
+        Livewire::test(ApprovalQueue::class)
+            ->assertSee('Belum ada project dipilih')
+            ->assertDontSee('Tidak ada yang perlu diputuskan');
     }
 
     public function test_stale_actions_expire_and_disappear_from_the_queue(): void

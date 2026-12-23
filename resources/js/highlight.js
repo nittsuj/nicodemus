@@ -29,7 +29,8 @@ hljs.registerLanguage('xml', xml); // also html
 // Never log "unknown language" warnings for blocks such as ```text.
 hljs.configure({ ignoreUnescapedHTML: true, languages: [] });
 
-const SELECTOR = '.md pre code[class*="language-"]:not([data-highlighted])';
+// AI replies, and the SQL of a proposal on the approvals page.
+const SELECTOR = ':is(.md pre code, pre.code)[class*="language-"]:not([data-highlighted])';
 
 export function highlightCode(root = document) {
     root.querySelectorAll(SELECTOR).forEach((block) => {

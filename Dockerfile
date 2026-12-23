@@ -20,8 +20,8 @@ RUN npm run build
 
 FROM php:8.4-cli AS app
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git unzip libpq-dev libicu-dev openssh-client \
-    && docker-php-ext-install pdo_mysql pdo_pgsql intl \
+    && apt-get install -y --no-install-recommends git unzip libpq-dev libicu-dev libzip-dev openssh-client \
+    && docker-php-ext-install pdo_mysql pdo_pgsql intl zip \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 

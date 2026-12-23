@@ -15,6 +15,9 @@ final class AiProviderConfig
 
     public const TIMEOUT_SECONDS = 45;
 
+    /** Longest a single streamed model step may take, however steadily it writes. */
+    public const STREAM_TIMEOUT_SECONDS = 180;
+
     public const CONNECT_TIMEOUT_SECONDS = 5;
 
     /**
@@ -55,15 +58,6 @@ final class AiProviderConfig
             'base_url' => 'https://api.groq.com/openai/v1',
             'model' => 'openai/gpt-oss-120b',
             'prism' => 'groq',
-            'api_key_required' => true,
-            'models' => null,
-        ],
-        // Dahl inference: an OpenAI Chat Completions endpoint, so it uses the same
-        // chat-completions driver as the ITS gateway. Any model name is accepted.
-        'dahl' => [
-            'base_url' => 'https://inference.dahl.global/v1',
-            'model' => 'deepseek-ai/DeepSeek-V4-Flash-0731',
-            'prism' => 'deepseek',
             'api_key_required' => true,
             'models' => null,
         ],
@@ -134,7 +128,9 @@ final class AiProviderConfig
             'model' => $configured && self::isFilled($setting->model) ? $setting->model : $defaults['model'],
             'base_url' => $configured && self::isFilled($setting->base_url) ? $setting->base_url : $defaults['base_url'],
             'prism' => self::prismProvider($provider),
-            'api_key' => self::apiKey($setting),
+            // A row of a provider this app no longer knows resolves to the default
+            // one, which must never receive the other provider's key.
+            'api_key' => $configured ? self::apiKey($setting) : '',
         ];
     }
 
@@ -165,6 +161,23 @@ final class AiProviderConfig
             'timeout' => self::TIMEOUT_SECONDS,
             'connect_timeout' => self::CONNECT_TIMEOUT_SECONDS,
         ];
+    }
+
+    /**
+     * Options for a reply that is read while it is written. Prism's DeepSeek
+     * driver does not ask for an unbuffered response itself, so without "stream"
+     * the whole reply arrives at once. A long reply is fine as long as it keeps
+     * moving: only a silence of TIMEOUT_SECONDS counts as a provider that hangs.
+     *
+     * @return array<string, int|bool>
+     */
+    public static function streamOptions(): array
+    {
+        return [
+            'stream' => true,
+            'timeout' => self::STREAM_TIMEOUT_SECONDS,
+            'read_timeout' => self::TIMEOUT_SECONDS,
+        ] + self::clientOptions();
     }
 
     private static function isFilled(?string $value): bool

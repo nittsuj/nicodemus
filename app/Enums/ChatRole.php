@@ -10,4 +10,14 @@ enum ChatRole: string
     case Assistant = 'assistant';
     case System = 'system';
     case Tool = 'tool';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::User => 'Kamu',
+            self::Assistant => 'Agen',
+            self::System => 'Sistem',
+            self::Tool => 'Hasil alat',
+        };
+    }
 }

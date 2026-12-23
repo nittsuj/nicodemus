@@ -7,7 +7,7 @@
         <div class="od-stack" style="gap:4px">
             <h2 class="card-title">Koneksi ke model</h2>
             <p class="muted small" style="margin:0;max-width:72ch">
-                Bawaannya LLM gateway ITS dengan model <span class="mono">qwen3:14b</span>.
+                Bawaannya LLM gateway ITS dengan model <span class="literal">qwen3:14b</span>.
                 API key disimpan terenkripsi di database lokal.
             </p>
         </div>
@@ -45,7 +45,7 @@
 
             <div class="od-stack" style="gap:6px">
                 <label class="label" for="ai-base-url">Base URL</label>
-                <input id="ai-base-url" class="input mono" type="url" wire:model="base_url" required>
+                <input id="ai-base-url" class="input" type="url" wire:model="base_url" required>
             </div>
 
             <div class="od-stack" style="gap:6px">
@@ -84,15 +84,13 @@
     <section class="card od-stack" style="gap:8px">
         <h2 class="card-title">Pilihan provider</h2>
         <dl class="providers">
-            <dt class="mono">openai_compatible</dt>
+            <dt class="literal">openai_compatible</dt>
             <dd>Endpoint OpenAI Chat Completions apa pun. Dipakai untuk LLM gateway ITS.</dd>
-            <dt class="mono">groq</dt>
-            <dd>Groq, inferensi cepat. Model bawaan <span class="mono">openai/gpt-oss-120b</span>, API key dari console.groq.com.</dd>
-            <dt class="mono">dahl</dt>
-            <dd>Dahl inference, format OpenAI Chat Completions.</dd>
-            <dt class="mono">ollama</dt>
+            <dt class="literal">groq</dt>
+            <dd>Groq, inferensi cepat. Model bawaan <span class="literal">openai/gpt-oss-120b</span>, API key dari console.groq.com.</dd>
+            <dt class="literal">ollama</dt>
             <dd>Model lokal di komputermu, tanpa API key.</dd>
-            <dt class="mono">openai</dt>
+            <dt class="literal">openai</dt>
             <dd>API resmi OpenAI.</dd>
         </dl>
         <p class="muted small" style="margin:0;max-width:72ch">

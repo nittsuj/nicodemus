@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Livewire\Settings\AiSettingsForm;
 use App\Models\AiSetting;
 use App\Models\User;
+use App\Services\Ai\AiProviderConfig;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
@@ -96,24 +97,6 @@ class AiSettingsFormTest extends TestCase
         $this->assertSame('gateway-secret-key', $setting->api_key);
     }
 
-    public function test_switching_to_dahl_fills_its_defaults_and_accepts_any_model(): void
-    {
-        Livewire::test(AiSettingsForm::class)
-            ->set('provider', 'dahl')
-            ->assertSet('base_url', 'https://inference.dahl.global/v1')
-            ->assertSet('model', 'deepseek-ai/DeepSeek-V4-Flash-0731')
-            ->set('model', 'some-org/another-model')
-            ->set('api_key_input', 'dahl-secret-key')
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $setting = AiSetting::where('is_active', true)->first();
-
-        $this->assertSame('dahl', $setting->provider);
-        $this->assertSame('some-org/another-model', $setting->model);
-        $this->assertSame('dahl-secret-key', $setting->api_key);
-    }
-
     public function test_switching_to_groq_fills_its_defaults_and_saves_its_key(): void
     {
         Livewire::test(AiSettingsForm::class)
@@ -159,7 +142,7 @@ class AiSettingsFormTest extends TestCase
 
         Livewire::test(AiSettingsForm::class)
             ->assertSet('has_existing_key', true)
-            ->set('provider', 'dahl')
+            ->set('provider', 'groq')
             ->assertSet('has_existing_key', false)
             ->call('testConnection')
             ->assertSet('test_error', 'Enter an API key before testing the connection.')
@@ -177,13 +160,13 @@ class AiSettingsFormTest extends TestCase
             ->call('save');
 
         Livewire::test(AiSettingsForm::class)
-            ->set('provider', 'dahl')
-            ->set('api_key_input', 'dahl-key')
+            ->set('provider', 'groq')
+            ->set('api_key_input', 'groq-key')
             ->call('save')
             ->assertHasNoErrors();
 
         $this->assertSame(1, AiSetting::where('is_active', true)->count());
-        $this->assertSame('dahl', AiSetting::where('is_active', true)->value('provider'));
+        $this->assertSame('groq', AiSetting::where('is_active', true)->value('provider'));
         $this->assertSame('its-key', AiSetting::where('provider', 'openai_compatible')->first()->api_key);
 
         // Switching back finds the ITS key again, so no new key is needed.
@@ -194,23 +177,6 @@ class AiSettingsFormTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertSame('openai_compatible', AiSetting::where('is_active', true)->value('provider'));
-    }
-
-    public function test_connection_test_calls_the_dahl_endpoint(): void
-    {
-        Http::fake([
-            'inference.dahl.global/*' => Http::response(['choices' => [['message' => ['content' => 'OK']]]]),
-        ]);
-
-        Livewire::test(AiSettingsForm::class)
-            ->set('provider', 'dahl')
-            ->set('api_key_input', 'dahl-secret-key')
-            ->call('testConnection')
-            ->assertSet('test_error', null);
-
-        Http::assertSent(fn ($request) => $request->url() === 'https://inference.dahl.global/v1/chat/completions'
-            && $request->hasHeader('Authorization', 'Bearer dahl-secret-key')
-            && $request['model'] === 'deepseek-ai/DeepSeek-V4-Flash-0731');
     }
 
     public function test_requires_api_key_for_new_openai_settings(): void
@@ -316,5 +282,38 @@ class AiSettingsFormTest extends TestCase
         Livewire::test(AiSettingsForm::class)
             ->call('testConnection')
             ->assertSet('test_error', 'Enter an API key before testing the connection.');
+    }
+
+    public function test_a_provider_without_a_model_list_accepts_any_model(): void
+    {
+        Livewire::test(AiSettingsForm::class)
+            ->set('provider', 'groq')
+            ->set('model', 'some-org/another-model')
+            ->set('api_key_input', 'gsk_test_key')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame('some-org/another-model', AiSetting::where('is_active', true)->value('model'));
+    }
+
+    public function test_the_key_of_a_removed_provider_is_never_sent_to_the_default_one(): void
+    {
+        $removed = AiSetting::factory()->create(['provider' => 'dahl', 'api_key' => 'dahl-key', 'is_active' => true]);
+
+        $config = AiProviderConfig::resolve($removed);
+
+        $this->assertSame('openai_compatible', $config['provider']);
+        $this->assertSame('', $config['api_key']);
+    }
+
+    public function test_the_migration_drops_the_removed_provider_and_activates_the_default(): void
+    {
+        AiSetting::factory()->create(['provider' => 'dahl', 'api_key' => 'dahl-key', 'is_active' => true]);
+        $its = AiSetting::factory()->create(['provider' => 'openai_compatible', 'api_key' => 'its-key', 'is_active' => false]);
+
+        (require database_path('migrations/2026_12_23_000001_remove_dahl_ai_setting.php'))->up();
+
+        $this->assertSame([$its->id], AiSetting::pluck('id')->all());
+        $this->assertTrue($its->fresh()->is_active);
     }
 }

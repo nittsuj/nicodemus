@@ -24,7 +24,6 @@ final class ProviderFallback
         'ollama' => 'Ollama',
         'openai' => 'OpenAI',
         'groq' => 'Groq',
-        'dahl' => 'Dahl',
     ];
 
     /**

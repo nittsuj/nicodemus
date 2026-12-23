@@ -28,32 +28,34 @@
         @if ($sessions->isEmpty())
             <x-empty icon="chat">{{ $filtering ? 'Tidak ada percakapan yang cocok.' : 'Belum ada percakapan.' }}</x-empty>
         @else
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Judul</th>
-                        <th>Project</th>
-                        <th>Pesan</th>
-                        <th>Terakhir</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($sessions as $session)
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
                         <tr>
-                            <td>{{ $session->title ?? 'Tanpa judul' }}</td>
-                            <td>{{ $session->project->name }}</td>
-                            <td style="font-variant-numeric:tabular-nums">{{ $session->messages_count }}</td>
-                            <td class="muted small">
-                                {{ $session->messages_max_created_at
-                                    ? \Illuminate\Support\Carbon::parse($session->messages_max_created_at)->diffForHumans()
-                                    : 'belum ada' }}
-                            </td>
-                            <td style="text-align:right"><a href="{{ route('chat.history.show', $session) }}">Buka</a></td>
+                            <th>Judul</th>
+                            <th>Project</th>
+                            <th>Pesan</th>
+                            <th>Terakhir</th>
+                            <th></th>
                         </tr>
-                    @endforeach
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @foreach ($sessions as $session)
+                            <tr>
+                                <td>{{ $session->title ?? 'Tanpa judul' }}</td>
+                                <td>{{ $session->project->name }}</td>
+                                <td style="font-variant-numeric:tabular-nums">{{ $session->messages_count }}</td>
+                                <td class="muted small">
+                                    {{ $session->messages_max_created_at
+                                        ? \Illuminate\Support\Carbon::parse($session->messages_max_created_at)->diffForHumans()
+                                        : 'belum ada' }}
+                                </td>
+                                <td style="text-align:right"><a href="{{ route('chat.history.show', $session) }}">Buka</a></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
 
             {{ $sessions->links('partials.pagination') }}
         @endif

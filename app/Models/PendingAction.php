@@ -68,6 +68,19 @@ class PendingAction extends Model
             ]);
     }
 
+    public function expiresAt(): CarbonInterface
+    {
+        return $this->proposed_at->copy()->addHours(self::EXPIRES_AFTER_HOURS);
+    }
+
+    /**
+     * @return BelongsTo<ChatSession, $this>
+     */
+    public function chatSession(): BelongsTo
+    {
+        return $this->belongsTo(ChatSession::class);
+    }
+
     /**
      * @return BelongsTo<Project, $this>
      */

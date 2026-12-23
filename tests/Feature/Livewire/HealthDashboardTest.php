@@ -34,6 +34,20 @@ class HealthDashboardTest extends TestCase
             ->assertSee('Tambahkan profil database atau pilih project dari sidebar.');
     }
 
+    /**
+     * The lazy component renders after the layout, so controls in a layout
+     * slot never reach the page: they must be in the component's own HTML.
+     */
+    public function test_range_picker_is_part_of_the_component(): void
+    {
+        session(['active_project_id' => Project::factory()->create()->id]);
+
+        Livewire::withoutLazyLoading()
+            ->test(HealthDashboard::class)
+            ->assertSeeHtml('wire:click="setRange(360)"')
+            ->assertSeeHtml('aria-label="Rentang waktu"');
+    }
+
     public function test_shows_latest_value_of_each_metric_for_active_project(): void
     {
         $project = Project::factory()->create(['name' => 'Production DB']);
@@ -259,9 +273,9 @@ class HealthDashboardTest extends TestCase
         Livewire::withoutLazyLoading()
             ->test(HealthDashboard::class)
             ->assertSee('VACUUM FULL analytics;')
-            ->assertSee('approved')
+            ->assertSee('Disetujui')
             ->assertSee('DROP TABLE legacy_data;')
-            ->assertSee('denied');
+            ->assertSee('Ditolak');
     }
 
     public function test_dashboard_renders_against_demo_seeder_data(): void

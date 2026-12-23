@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Widgets;
 
+use App\Enums\ActionDecision;
 use App\Models\ActionLog;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -26,8 +27,9 @@ class RecentActionsTable extends TableWidget
             ->columns([
                 TextColumn::make('created_at')->label('Waktu')->since(),
                 TextColumn::make('project_name')->label('Project')->searchable(),
-                TextColumn::make('decision')->label('Keputusan')->badge(),
-                TextColumn::make('command')->label('Perintah')->limit(80)->fontFamily('mono')->searchable(),
+                TextColumn::make('decision')->label('Keputusan')->badge()
+                    ->formatStateUsing(fn (ActionDecision $state): string => $state->label()),
+                TextColumn::make('command')->label('Perintah')->limit(80)->weight('medium')->searchable(),
                 TextColumn::make('actor')->label('Oleh'),
             ]);
     }

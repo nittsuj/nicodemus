@@ -77,6 +77,7 @@ class AdminPanelTest extends TestCase
             ->assertOk()
             ->assertSee('Ringkasan')
             ->assertSee('Kembali ke aplikasi')
+            ->assertSee("--font-family: 'IBM Plex Sans'", false)
             ->assertSee('href="/dashboard"', false);
     }
 

@@ -9,6 +9,7 @@ use App\Filament\Widgets\AppStatsOverview;
 use App\Filament\Widgets\RecentActionsTable;
 use App\Filament\Widgets\TopToolsChart;
 use App\Http\Middleware\AuthenticatePanel;
+use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -21,6 +22,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /**
@@ -38,6 +40,7 @@ class AdminPanelProvider extends PanelProvider
             // Not "admin": the app keeps /admin/... for its own pages.
             ->path('panel')
             ->brandName('Nicodemus')
+            ->font('IBM Plex Sans', fn (): string => Vite::asset('resources/css/panel.css'), LocalFontProvider::class)
             ->colors([
                 'primary' => Color::Indigo,
             ])
